@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "name": "futures-data.mjs",
+      "sha256": "859d545ca569efd1b01430c42e7c95bfbf94dd12b07f2c2d3ab3c4d11e18f3e0"
+    },
+    {
+      "name": "futures-analysis.mjs",
+      "sha256": "0485ccd926914517c4d4eecc5b18c7eb049d27225693fefa2477d87a96b9bca7"
+    },
+    {
+      "name": "indicators.mjs",
+      "sha256": "de6791a893d13a3aba9d23cf8aa3f8f7363643ceeba6dad4b8e25d7ee77af5e1"
+    },
+    {
+      "name": "market.mjs",
+      "sha256": "c94a15f018d3eb594c36a6c0beb6aad3040bc85a893bb64773356316c790f738"
+    },
+    {
+      "name": "groups.mjs",
+      "sha256": "73279664289c7e348bb723b7f02cd7cf57efc949011a36bace027fe8198ce613"
+    },
+    {
+      "name": "flows.mjs",
+      "sha256": "7c3755c30ca35ce6055e016c4fb2c5ab14b6e11ea9e946ee29223eeb292fb115"
+    },
+    {
+      "name": "relstrength.mjs",
+      "sha256": "7979a0e5de8bf982d0a8598308216924ee13cd6fbc74167bcd1db793a82d2a8d"
+    },
+    {
+      "name": "trend.mjs",
+      "sha256": "9f34dda87c9dde114331f86b4750305aaabc526ebe426e8405ef2ab888bdac34"
+    }
+  ]
+}
