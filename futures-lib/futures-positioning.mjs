@@ -3,13 +3,13 @@ import { swingReversal } from './groups.mjs';
 
 const HOUR = 3_600_000;
 const n = value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isFinite(Number(value)) ? Number(value) : null;
-const recent = (time, now, age) => n(time) !== null && n(now) !== null && Number(time) <= now && now - Number(time) <= age;
+const recent = (time, now, age, requestSkew = 0) => n(time) !== null && n(now) !== null && Number(time) <= now + requestSkew && now - Number(time) <= age;
 const change = (end, start) => n(end) !== null && n(start) > 0 ? n((end / start - 1) * 100) : null;
 const validSymbol = (row, symbol) => row && (!row.symbol || row.symbol === symbol);
 
 function fundingContext(snapshot) {
   const now = n(snapshot.serverTime), pi = snapshot.premiumIndex;
-  const valid = validSymbol(pi, snapshot.symbol) && recent(pi?.time, now, 5 * 60_000);
+  const valid = validSymbol(pi, snapshot.symbol) && recent(pi?.time, now, 5 * 60_000, 30_000);
   const rate = valid ? n(pi.lastFundingRate) : null;
   const history = (Array.isArray(snapshot.fundingHistory) ? snapshot.fundingHistory : [])
     .filter(r => validSymbol(r, snapshot.symbol) && recent(r.fundingTime, now, 24 * HOUR) && n(r.fundingRate) !== null)
@@ -72,7 +72,7 @@ function capitalization(snapshot) {
     .filter(r => validSymbol(r, snapshot.symbol) && recent(r.timestamp, snapshot.serverTime, 2 * HOUR) && n(r.CMCCirculatingSupply) > 0)
     .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
   const supply = rows.at(-1), pi = snapshot.premiumIndex;
-  if (!supply || !validSymbol(pi, snapshot.symbol) || !recent(pi?.time, snapshot.serverTime, 5 * 60_000) || !(n(pi.indexPrice) > 0)) return result;
+  if (!supply || !validSymbol(pi, snapshot.symbol) || !recent(pi?.time, snapshot.serverTime, 5 * 60_000, 30_000) || !(n(pi.indexPrice) > 0)) return result;
   const estimate = n(Number(supply.CMCCirculatingSupply) * Number(pi.indexPrice));
   if (!(estimate > 0)) return result;
   return { estimateUSDT: estimate, supply: n(supply.CMCCirculatingSupply), supplyAsOf: n(supply.timestamp), priceAsOf: n(pi.time),
