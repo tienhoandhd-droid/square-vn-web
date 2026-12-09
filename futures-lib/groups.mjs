@@ -112,7 +112,7 @@ export function maTrend(kl) {
 }
 /** ADX(14) của Wilder: đo ĐỘ MẠNH của xu hướng (không cho biết chiều). Từ 25: có xu hướng; dưới 20: đi ngang. @returns {number|null} */
 export function adx(klines, p = 14) {
-  if (!Array.isArray(klines) || klines.length < 2 * p + 1) return null;
+  if (!Array.isArray(klines) || klines.length < 2 * p) return null;
   const tr = [], plus = [], minus = [];
   for (let i = 1; i < klines.length; i++) {
     const up = H(klines[i]) - H(klines[i - 1]), down = L(klines[i - 1]) - L(klines[i]), pc = C(klines[i - 1]);

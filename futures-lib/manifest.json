@@ -3,15 +3,31 @@
   "files": [
     {
       "name": "futures-data.mjs",
-      "sha256": "859d545ca569efd1b01430c42e7c95bfbf94dd12b07f2c2d3ab3c4d11e18f3e0"
+      "sha256": "bdffae2d7c254b63c135abd73b946f107c1f360a51774e6abd0e416aa4bf6552"
     },
     {
       "name": "futures-analysis.mjs",
-      "sha256": "0485ccd926914517c4d4eecc5b18c7eb049d27225693fefa2477d87a96b9bca7"
+      "sha256": "e86a660bb446b158ce1f527212c07ce49fd4c8644aa4eb7d4a4a16efb41dcaf7"
+    },
+    {
+      "name": "futures-levels.mjs",
+      "sha256": "d016e3a036a0118430d7ce65077a8a8c2e861c8392da3c77b308e3a0316ec9fd"
+    },
+    {
+      "name": "futures-setups.mjs",
+      "sha256": "5a4b5397e3bf611c6bb628608593ab781670b42a342628323858d6863dee0b51"
+    },
+    {
+      "name": "futures-positioning.mjs",
+      "sha256": "aad74815d1d8c6ff85e818d48e694416ddc55b3a6d75758b7f9fe87e90fdba75"
+    },
+    {
+      "name": "futures-smallcap.mjs",
+      "sha256": "c9a897f7750b3e5ae6fb00f1d2ba8fce6c9972bf81b9b1af135d612ac833a647"
     },
     {
       "name": "indicators.mjs",
-      "sha256": "de6791a893d13a3aba9d23cf8aa3f8f7363643ceeba6dad4b8e25d7ee77af5e1"
+      "sha256": "a2ce9c062f5612f982d1168faa564c2b1978fcfb0b1d65dd2b25c77fcadfd0bb"
     },
     {
       "name": "market.mjs",
@@ -19,7 +35,7 @@
     },
     {
       "name": "groups.mjs",
-      "sha256": "73279664289c7e348bb723b7f02cd7cf57efc949011a36bace027fe8198ce613"
+      "sha256": "9f594451263d25107eb666b3f365befae9bc9344206528d341e4dab75aebada7"
     },
     {
       "name": "flows.mjs",
@@ -31,7 +47,7 @@
     },
     {
       "name": "trend.mjs",
-      "sha256": "9f34dda87c9dde114331f86b4750305aaabc526ebe426e8405ef2ab888bdac34"
+      "sha256": "324a33a99d6a22f234a6a6adff9a13481e15c8aeb03e3d92f65bd481163ca1e2"
     }
   ]
 }

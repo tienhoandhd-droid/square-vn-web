@@ -22,7 +22,7 @@ export function emaSeries(values, period) {
 
 /** MACD(12,26,9). cross = "tăng"/"giảm" nếu histogram đổi dấu trong 3 nến gần nhất. */
 export function macd(closes, fast = 12, slow = 26, signalPeriod = 9) {
-  if (closes.length < slow + signalPeriod) return null;
+  if (closes.length < slow + signalPeriod - 1) return null;
   const f = emaSeries(closes, fast), s = emaSeries(closes, slow);
   const line = closes.map((_, i) => (f[i] !== null && s[i] !== null ? f[i] - s[i] : null)).filter((v) => v !== null);
   const sig = emaSeries(line, signalPeriod);
@@ -48,7 +48,7 @@ export function bollinger(closes, period = 20, mult = 2) {
 
 /** ATR kiểu Wilder. TR nến đầu = high - low. */
 export function atr(klines, period = 14) {
-  if (klines.length <= period) return null;
+  if (klines.length < period) return null;
   const tr = klines.map((k, i) => {
     const h = num(k, 2), l = num(k, 3);
     if (i === 0) return h - l;

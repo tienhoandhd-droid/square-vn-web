@@ -2,6 +2,7 @@
 import { buildFuturesReport } from './futures-analysis.mjs';
 
 const HOSTS = ['https://www.binance.com', 'https://fapi.binance.com'];
+const SPOT_HOSTS = ['https://api.binance.com', 'https://www.binance.com'];
 const FRAMES = ['15m', '1h', '4h', '1d'];
 const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const positive = v => (typeof v === 'string' && v.trim() !== '' || typeof v === 'number') && Number.isFinite(Number(v)) && Number(v) > 0;
@@ -13,7 +14,7 @@ export function normalizeFuturesSymbol(input) {
   let s = input.trim().normalize('NFKC').toUpperCase().replace(/^\$/, '');
   if (s.endsWith('/USDT')) s = s.slice(0, -5);
   else if (s.endsWith('USDT')) s = s.slice(0, -4);
-  if (!/^[\p{L}\p{N}]{1,25}$/u.test(s) || s === 'USDT' || /USDC$/.test(s)) throw new Error('Mã coin không hợp lệ. Chỉ hỗ trợ hợp đồng vĩnh cửu USDT.');
+  if (!/^[\p{L}\p{N}]{1,25}$/u.test(s) || s === 'USDT' || /USDC$/.test(s)) throw new Error('Mã hợp đồng không hợp lệ. Chỉ hỗ trợ hợp đồng vĩnh cửu USDT.');
   return `${s}USDT`;
 }
 
@@ -24,7 +25,7 @@ function describeError(e) {
 async function requestJson(path, validate, { fetchImpl, signal, timeoutMs = 12000 }) {
   let reason = 'Không có dữ liệu.';
   // The www /futures/data route lacks browser CORS; use the public Futures host first.
-  const hosts = path.startsWith('/futures/data/') ? [...HOSTS].reverse() : HOSTS;
+  const hosts = path.startsWith('/api/v3/') ? SPOT_HOSTS : path.startsWith('/futures/data/') ? [...HOSTS].reverse() : HOSTS;
   for (const host of hosts) {
     checkAbort(signal);
     const controller = new AbortController();
@@ -92,14 +93,15 @@ export async function fetchFuturesSnapshot(input, { fetchImpl = globalThis.fetch
   if (!contract) throw new Error(`Không có hợp đồng Futures vĩnh cửu USDT đang giao dịch cho ${symbol}. Không dùng giá Spot hoặc Alpha thay thế.`);
   const ticker = await read('ticker', '/fapi/v1/ticker/24hr?' + params({ symbol }), d => object(d) && d.symbol === symbol && positive(d.lastPrice), true);
   const snapshot = { symbol, contract, serverTime: Number(clock.serverTime), fetchedAt: new Date().toISOString(), ticker, candles: {}, btcCandles: {}, sources, missing };
-  notify('Đang lấy nến đã đóng, vị thế mở, funding và thanh khoản Futures…');
+  notify('Đang lấy nến đã đóng, vị thế mở, phí duy trì vị thế và sổ lệnh…');
   const tasks = FRAMES.map(frame => ({ key: `candles.${frame}`, path: '/fapi/v1/klines?' + params({ symbol, interval: frame, limit: 500 }), valid: Array.isArray, put: d => { snapshot.candles[frame] = d || []; } }));
   if (symbol !== 'BTCUSDT') for (const frame of ['1h', '4h', '1d']) tasks.push({ key: `btcCandles.${frame}`, path: '/fapi/v1/klines?' + params({ symbol: 'BTCUSDT', interval: frame, limit: 500 }), valid: Array.isArray, put: d => { snapshot.btcCandles[frame] = d || []; } });
   const definitions = [
     ['premiumIndex', '/fapi/v1/premiumIndex', { symbol }, d => object(d) && d.symbol === symbol && positive(d.markPrice) && positive(d.indexPrice)],
     ['openInterest', '/fapi/v1/openInterest', { symbol }, d => object(d) && d.symbol === symbol && Number.isFinite(Number(d.openInterest)) && d.openInterest !== null && d.openInterest !== ''],
     ['oiHistory', '/futures/data/openInterestHist', { symbol, period: '1h', limit: 30 }, Array.isArray],
-    ['fundingHistory', '/fapi/v1/fundingRate', { symbol, limit: 12 }, Array.isArray],
+    ['oiFastHistory', '/futures/data/openInterestHist', { symbol, period: '5m', limit: 30 }, Array.isArray],
+    ['fundingHistory', '/fapi/v1/fundingRate', { symbol, limit: 100 }, Array.isArray],
     ['fundingInfo', '/fapi/v1/fundingInfo', {}, Array.isArray],
     ['topPositionRatio', '/futures/data/topLongShortPositionRatio', { symbol, period: '1h', limit: 1 }, Array.isArray],
     ['topAccountRatio', '/futures/data/topLongShortAccountRatio', { symbol, period: '1h', limit: 1 }, Array.isArray],
@@ -108,6 +110,18 @@ export async function fetchFuturesSnapshot(input, { fetchImpl = globalThis.fetch
   ];
   for (const [key, endpoint, query, valid] of definitions) tasks.push({ key, path: endpoint + (Object.keys(query).length ? '?' + params(query) : ''), valid, put: d => { snapshot[key] = d; } });
   await bounded(tasks, async task => { checkAbort(signal); const data = await read(task.key, task.path, task.valid); task.put(data); });
+  checkAbort(signal);
+  // Supplementary native Spot evidence is never a substitute for Futures candles.
+  snapshot.spotContract = null;
+  snapshot.spotCandles1h = [];
+  if (typeof contract.baseAsset === 'string' && /^[A-Z][A-Z0-9]*$/.test(contract.baseAsset)) {
+    const sameSpot = s => s && s.symbol === symbol && s.baseAsset === contract.baseAsset && s.quoteAsset === 'USDT' && s.status === 'TRADING' && s.isSpotTradingAllowed !== false;
+    const info = await read('spotContract', '/api/v3/exchangeInfo?' + params({ symbol }), d => object(d) && Array.isArray(d.symbols) && d.symbols.some(sameSpot));
+    if (info) {
+      snapshot.spotContract = info.symbols.find(sameSpot);
+      snapshot.spotCandles1h = await read('spotCandles1h', '/api/v3/klines?' + params({ symbol, interval: '1h', limit: 500 }), Array.isArray) || [];
+    }
+  }
   checkAbort(signal);
   if (symbol === 'BTCUSDT') for (const frame of ['1h', '4h', '1d']) {
     snapshot.btcCandles[frame] = snapshot.candles[frame];

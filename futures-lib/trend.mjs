@@ -117,7 +117,8 @@ export function squeezeRatio(closes, period = 20, lookback = 60) {
   const widths = [];
   for (let end = Math.max(period, closes.length - lookback + 1); end <= closes.length; end++) { const v = width(end); if (v !== null) widths.push(v); }
   if (widths.length < 10) return null;
-  const sorted = [...widths].sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+  const sorted = [...widths].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
   return median > 0 ? widths.at(-1) / median : null;
 }
 
