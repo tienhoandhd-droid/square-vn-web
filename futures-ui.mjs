@@ -196,6 +196,8 @@ export function createFuturesController({ form, input, output, status, submit, l
 if (typeof document !== 'undefined') {
   const form = document.querySelector('#futures-form');
   if (form) {
+    const requestedSymbol=new URLSearchParams(location.search).get('symbol');
+    if(requestedSymbol&&/^[A-Z0-9]{2,15}$/.test(requestedSymbol))document.querySelector('#futures-symbol').value=requestedSymbol;
     const status = document.querySelector('#futures-status');
     import('./futures-lib/futures-data.mjs').then(({ loadFuturesAnalysis }) => createFuturesController({ form, input: document.querySelector('#futures-symbol'), output: document.querySelector('#futures-output'), status, submit: document.querySelector('#futures-submit'), loadAnalysis: loadFuturesAnalysis })).catch((error) => { status.textContent = `Không thể khởi tạo dữ liệu Futures: ${error.message}`; status.dataset.state = 'error'; });
   }

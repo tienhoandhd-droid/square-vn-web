@@ -2,15 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#17161c">
-  <title>Square VN — Phân tích Futures</title><link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Square VN — Phân tích hợp đồng tương lai</title><link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="futures.css">
 </head>
 <body>
   <a class="skip" href="#futures-output">Chuyển đến báo cáo</a>
   <header class="site-head"><a class="brand" href="index.html"><span aria-hidden="true">SV</span><b>Square VN</b></a><a href="index.html">Bàn biên tập</a></header>
-  <main><section class="intro"><p class="eyebrow">Dữ liệu Binance · Hợp đồng vĩnh cửu USDT</p><h1>Phân tích <em>Futures</em></h1><p>Xem xu hướng, vùng vào và cắt lỗ tham khảo từ nến đã đóng.</p>
-  <form id="futures-form" novalidate><label for="futures-symbol">Mã hợp đồng</label><div class="search-row"><input id="futures-symbol" name="symbol" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BTC hoặc BTCUSDT" aria-describedby="futures-help futures-status" required><button id="futures-submit" type="submit">Phân tích</button></div><p id="futures-help">Nhập BTC, ETH hoặc SOL. Chỉ hợp đồng vĩnh cửu USDT trên Binance.</p><p id="futures-status" role="status" aria-live="polite"></p></form></section><div id="futures-output" aria-live="polite"></div></main>
-  <footer>Square VN · Binance USDⓈ-M Futures · Dữ liệu công khai, không cần đăng nhập.</footer>
+  <main><p><a href="./">← Dò cơ hội và lịch sử kịch bản</a></p><section class="intro"><p class="eyebrow">Dữ liệu Binance · Hợp đồng vĩnh cửu USDT</p><h1>Phân tích <em>hợp đồng tương lai</em></h1><p>Xem xu hướng, vùng vào và cắt lỗ tham khảo từ nến đã đóng.</p>
+  <form id="futures-form" novalidate><label for="futures-symbol">Mã hợp đồng</label><div class="search-row"><input id="futures-symbol" name="symbol" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BTC hoặc BTCUSDT" aria-describedby="futures-help futures-status" required><button id="futures-submit" type="submit">Phân tích</button></div><p id="futures-help">Nhập BTC, ETH hoặc SOL. Chỉ hợp đồng vĩnh cửu USDT trên Binance.</p><p id="futures-status" role="status" aria-live="polite"></p></form></section><div id="futures-output" aria-live="polite"></div><section class="intro"><h2>Giải thích cách đọc</h2><p>Long: mua theo kỳ vọng tăng. Short: bán theo kỳ vọng giảm. Entry: vùng vào lệnh. SL: cắt lỗ. TP: chốt lời. DCA: vào bổ sung, làm tăng khối lượng chịu rủi ro.</p><p>EMA: đường trung bình giá. RSI: chỉ số sức mạnh tương đối. ATR: biên độ dao động trung bình. ADX: sức mạnh xu hướng. Funding: khoản phí định kỳ giữa bên mua và bán. OI: tổng hợp đồng đang mở. Các chỉ số không phải xác suất thắng.</p></section></main>
+  <footer>Square VN · Hợp đồng tương lai Binance, ký quỹ bằng USDT · Dữ liệu công khai, không cần đăng nhập.</footer>
   <script type="module" src="futures-ui.mjs"></script>
 </body></html>
