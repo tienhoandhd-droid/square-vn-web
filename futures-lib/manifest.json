@@ -2,12 +2,20 @@
   "version": 1,
   "files": [
     {
+      "name": "futures-catalog.mjs",
+      "sha256": "2efdac889070d03462e4d5cac177cf796550899e2914beb1b36002632d0d4311"
+    },
+    {
+      "name": "futures-timing.mjs",
+      "sha256": "015392aca98a9b792664fe73676f7a9465b21016f313f270754b631c8dc20f1f"
+    },
+    {
       "name": "futures-data.mjs",
-      "sha256": "bdffae2d7c254b63c135abd73b946f107c1f360a51774e6abd0e416aa4bf6552"
+      "sha256": "5c30806c7299cfbe8a7636f42240314d50086844e87ed4956de6ab7a330f8b03"
     },
     {
       "name": "futures-analysis.mjs",
-      "sha256": "e86a660bb446b158ce1f527212c07ce49fd4c8644aa4eb7d4a4a16efb41dcaf7"
+      "sha256": "517c207e5bfab09a2d7f913fc8992d5e00ca2d09881959e9b64644824559d843"
     },
     {
       "name": "futures-levels.mjs",

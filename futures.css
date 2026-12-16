@@ -8,3 +8,12 @@
 .setup-card h4{font-size:1.05rem;line-height:1.5;margin:0 0 10px}.setup-card p{font-size:.9375rem}.setup-status{color:var(--gold);font-weight:600;border-left:3px solid var(--gold);padding-left:10px}.setup-levels{display:grid;gap:12px;margin:18px 0}.setup-levels div{padding-top:10px;border-top:1px solid var(--hair)}.setup-levels dt{font-size:.875rem}.setup-levels dd{margin:3px 0 0;font-size:1rem;font-weight:500;font-variant-numeric:tabular-nums}.setup-basis{color:var(--mute)}.candle-guide{padding-top:14px}.setups>p,.candle-guide p,.price-guide p{max-width:85ch}.setups details p{line-height:1.7}.setup-card details p{font-size:.875rem}.setups .two-col{align-items:start;gap:16px}
 
 .evidence-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.funding-grid b{font-family:var(--sans);font-size:1rem;line-height:1.5}@media(max-width:850px){.evidence-grid{grid-template-columns:1fr}}
+
+/* Lookup and conditional entry explanations share the existing palette. */
+#futures-symbol{text-transform:none}#futures-catalog-status[data-state=error]{color:var(--amber)}
+.asset-options{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.asset-options li{min-width:0}.asset-options button{display:block;min-height:60px;width:100%;padding:10px 12px;text-align:left;background:var(--raised);border-color:var(--hair);color:var(--ivory);overflow-wrap:anywhere}
+.asset-options button b{display:block;font-size:.9375rem}.asset-options button span{display:block;font-size:.8125rem;color:var(--mute);font-weight:400}.asset-options button:hover{border-color:var(--gold)}
+.timing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.timing-summary{font-size:1.0625rem;line-height:1.7}.timing-ready{border-color:var(--jade)}.timing-ready .setup-status{color:var(--jade);border-color:var(--jade)}
+.condition-flow{padding-left:24px;font-size:.875rem}.condition-flow li{padding:6px 0 6px 4px}.condition-flow li::marker{color:var(--gold);font-weight:600}
+@media(max-width:650px){.timing-grid{grid-template-columns:1fr}.asset-options{grid-template-columns:1fr}.timing-card{padding:14px}}

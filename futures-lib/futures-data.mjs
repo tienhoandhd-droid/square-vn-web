@@ -1,5 +1,6 @@
 // Public market data only. Shared by Node verification and the no-login browser page.
 import { buildFuturesReport } from './futures-analysis.mjs';
+import { buildFuturesCatalog, describeFuturesAsset, resolveFuturesInput } from './futures-catalog.mjs';
 
 const HOSTS = ['https://www.binance.com', 'https://fapi.binance.com'];
 const SPOT_HOSTS = ['https://api.binance.com', 'https://www.binance.com'];
@@ -63,9 +64,16 @@ async function bounded(tasks, run, width = 5) {
   }));
 }
 
+export async function loadFuturesCatalog({ fetchImpl = globalThis.fetch, signal } = {}) {
+  const result = await requestJson('/fapi/v1/exchangeInfo', d => object(d) && Array.isArray(d.symbols), { fetchImpl, signal });
+  return buildFuturesCatalog(result.data);
+}
+
 export async function fetchFuturesSnapshot(input, { fetchImpl = globalThis.fetch, signal, onProgress = () => {} } = {}) {
   checkAbort(signal);
-  const symbol = normalizeFuturesSymbol(input);
+  // Validate syntax before network access, while allowing names resolved against live listings below.
+  if (typeof input !== 'string' || !input.trim() || /[<>;?\\/]/.test(input.replace(/\/USDT$/i, ''))) normalizeFuturesSymbol(input);
+  let symbol;
   const sources = [], missing = [];
   const notify = text => { checkAbort(signal); onProgress(text); };
   const params = p => new URLSearchParams(p).toString();
@@ -83,19 +91,21 @@ export async function fetchFuturesSnapshot(input, { fetchImpl = globalThis.fetch
       return null;
     }
   };
-  notify(`Đang kiểm tra hợp đồng ${symbol} trên Binance Futures…`);
+  notify('Đang kiểm tra danh mục hợp đồng trên Binance Futures…');
   const [exchange, clock] = await Promise.all([
     read('exchangeInfo', '/fapi/v1/exchangeInfo', d => object(d) && Array.isArray(d.symbols), true),
     read('serverTime', '/fapi/v1/time', d => object(d) && positive(d.serverTime), true),
   ]);
   checkAbort(signal);
-  const contract = exchange.symbols.find(s => s.symbol === symbol && s.status === 'TRADING' && s.contractType === 'PERPETUAL' && s.quoteAsset === 'USDT');
+  symbol = normalizeFuturesSymbol(resolveFuturesInput(input, buildFuturesCatalog(exchange)));
+  const contract = exchange.symbols.find(s => s.symbol === symbol && s.status === 'TRADING' && ['PERPETUAL', 'TRADIFI_PERPETUAL'].includes(s.contractType) && s.quoteAsset === 'USDT');
   if (!contract) throw new Error(`Không có hợp đồng Futures vĩnh cửu USDT đang giao dịch cho ${symbol}. Không dùng giá Spot hoặc Alpha thay thế.`);
-  const ticker = await read('ticker', '/fapi/v1/ticker/24hr?' + params({ symbol }), d => object(d) && d.symbol === symbol && positive(d.lastPrice), true);
-  const snapshot = { symbol, contract, serverTime: Number(clock.serverTime), fetchedAt: new Date().toISOString(), ticker, candles: {}, btcCandles: {}, sources, missing };
+  const ticker = await read('ticker', '/fapi/v1/ticker/24hr?' + params({ symbol }), d => object(d) && d.symbol === symbol && positive(d.lastPrice) && positive(d.closeTime) && Number(d.closeTime) <= Number(clock.serverTime) + 60000 && Number(clock.serverTime) - Number(d.closeTime) <= 5 * 60000, true);
+  const asset = describeFuturesAsset(contract);
+  const snapshot = { symbol, contract, asset, serverTime: Number(clock.serverTime), fetchedAt: new Date().toISOString(), ticker, candles: {}, btcCandles: {}, sources, missing };
   notify('Đang lấy nến đã đóng, vị thế mở, phí duy trì vị thế và sổ lệnh…');
   const tasks = FRAMES.map(frame => ({ key: `candles.${frame}`, path: '/fapi/v1/klines?' + params({ symbol, interval: frame, limit: 500 }), valid: Array.isArray, put: d => { snapshot.candles[frame] = d || []; } }));
-  if (symbol !== 'BTCUSDT') for (const frame of ['1h', '4h', '1d']) tasks.push({ key: `btcCandles.${frame}`, path: '/fapi/v1/klines?' + params({ symbol: 'BTCUSDT', interval: frame, limit: 500 }), valid: Array.isArray, put: d => { snapshot.btcCandles[frame] = d || []; } });
+  if (!asset.isTradFi && symbol !== 'BTCUSDT') for (const frame of ['1h', '4h', '1d']) tasks.push({ key: `btcCandles.${frame}`, path: '/fapi/v1/klines?' + params({ symbol: 'BTCUSDT', interval: frame, limit: 500 }), valid: Array.isArray, put: d => { snapshot.btcCandles[frame] = d || []; } });
   const definitions = [
     ['premiumIndex', '/fapi/v1/premiumIndex', { symbol }, d => object(d) && d.symbol === symbol && positive(d.markPrice) && positive(d.indexPrice)],
     ['openInterest', '/fapi/v1/openInterest', { symbol }, d => object(d) && d.symbol === symbol && Number.isFinite(Number(d.openInterest)) && d.openInterest !== null && d.openInterest !== ''],
@@ -114,7 +124,7 @@ export async function fetchFuturesSnapshot(input, { fetchImpl = globalThis.fetch
   // Supplementary native Spot evidence is never a substitute for Futures candles.
   snapshot.spotContract = null;
   snapshot.spotCandles1h = [];
-  if (typeof contract.baseAsset === 'string' && /^[A-Z][A-Z0-9]*$/.test(contract.baseAsset)) {
+  if (!asset.isTradFi && typeof contract.baseAsset === 'string' && /^[A-Z][A-Z0-9]*$/.test(contract.baseAsset)) {
     const sameSpot = s => s && s.symbol === symbol && s.baseAsset === contract.baseAsset && s.quoteAsset === 'USDT' && s.status === 'TRADING' && s.isSpotTradingAllowed !== false;
     const info = await read('spotContract', '/api/v3/exchangeInfo?' + params({ symbol }), d => object(d) && Array.isArray(d.symbols) && d.symbols.some(sameSpot));
     if (info) {

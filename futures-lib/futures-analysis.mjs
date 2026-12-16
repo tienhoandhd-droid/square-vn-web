@@ -8,6 +8,8 @@ import { buildFuturesSetups } from "./futures-setups.mjs";
 import { buildPositioningContext } from "./futures-positioning.mjs";
 import { buildSmallCapFundingShort } from "./futures-smallcap.mjs";
 import { squeezeRatio } from "./trend.mjs";
+import { describeFuturesAsset } from './futures-catalog.mjs';
+import { buildFuturesTiming } from './futures-timing.mjs';
 
 const FRAME_MS = { "15m": 15 * 60e3, "1h": 60 * 60e3, "4h": 4 * 60 * 60e3, "1d": 24 * 60 * 60e3 };
 const FRAMES = Object.keys(FRAME_MS);
@@ -171,6 +173,7 @@ function classification(snapshot, checked, current) {
 }
 
 export function buildFuturesReport(snapshot = {}) {
+  const asset = describeFuturesAsset({ symbol: snapshot.symbol, ...snapshot.contract });
   const serverTime = finite(snapshot.serverTime), fetchedAt = dateMs(snapshot.fetchedAt), tickerLast = finite(snapshot.ticker?.lastPrice);
   const checked = Object.fromEntries(FRAMES.map((f) => [f, validateCandles(snapshot.candles?.[f], f, serverTime ?? -1)]));
   const timeframes = Object.fromEntries(FRAMES.map((f) => [f, frameReport(f, checked[f])]));
@@ -199,16 +202,19 @@ export function buildFuturesReport(snapshot = {}) {
     classification: classification(snapshot, checked, current),
     levels,
     derivatives: derivatives(snapshot, current),
-    market: market(snapshot, checked["1h"].usable ? checked["1h"].rows : []),
+    market: asset.isTradFi ? { applicable: false, label: 'Tài sản truyền thống', explanations: ['Đánh giá từ chính hợp đồng Binance; không dùng BTC làm điều kiện xác nhận.'], metrics: [] } : market(snapshot, checked["1h"].usable ? checked["1h"].rows : []),
     quality: { missing: [...(Array.isArray(snapshot.missing) ? snapshot.missing : []), ...FRAMES.flatMap(f => timeframes[f].indicators.filter(m => m.status === "missing").map(m => ({key: `${f}.${m.id}`, reason: m.explanation})))], warnings: qualityWarnings, sources: Array.isArray(snapshot.sources) ? snapshot.sources : [] },
     setups: buildFuturesSetups({ checked, timeframes, current: tickerLast, serverTime }),
     positioning: buildPositioningContext(snapshot, { checked, timeframes }),
     chart: { candles: (checked["4h"].usable ? checked["4h"].rows : []).slice(-120).map((k) => [k[0], k[1], k[2], k[3], k[4], k[7]]) },
   };
+  if (asset.isTradFi) report.positioning.capitalization = { estimateUSDT: null, reason: 'Không áp dụng vốn hóa coin cho hợp đồng tài sản truyền thống.' };
   const extra = [...report.derivatives.metrics,...report.market.metrics].filter(m=>m.status==='missing').map(m=>({key:m.id,reason:m.explanation}));
   report.quality.missing.push(...extra, ...FRAMES.filter(f=>!checked[f].usable).map(f=>({key:`candles.${f}`,reason:checked[f].warnings.join(" ")})));
-  report.smallCapFundingShort = buildSmallCapFundingShort({ snapshot, checked, timeframes, positioning: report.positioning,
+  report.smallCapFundingShort = asset.isTradFi ? { status: 'not_applicable', reason: 'Không áp dụng bộ lọc coin vốn hóa nhỏ cho tài sản truyền thống.' } : buildSmallCapFundingShort({ snapshot, checked, timeframes, positioning: report.positioning,
     fundingIntervalHours: report.derivatives.metrics.find(m => m.id === 'fundingIntervalHours')?.value ?? null,
     spotChecked: validateCandles(snapshot.spotCandles1h, '1h', serverTime ?? -1) });
+  report.asset = asset;
+  report.timing = buildFuturesTiming({ checked, timeframes, current: tickerLast, serverTime, setups: report.setups });
   return report;
 }
