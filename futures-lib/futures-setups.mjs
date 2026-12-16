@@ -30,6 +30,7 @@ export function buildFuturesSetups({ checked, timeframes, current, serverTime })
     const zone = zones(up ? 'support' : 'resistance').filter(z => up ? z.high <= reference : z.low >= reference)
       .sort((a, b) => Math.abs(a.center - reference) - Math.abs(b.center - reference))[0];
     if (!zone) return { ...result, reason: `Chưa có vùng ${up ? 'hỗ trợ' : 'kháng cự'} còn hiệu lực được xác nhận trước nến 1 giờ gần nhất.` };
+    if (zone.touches < 2) return { ...result, zone, status: 'weak_zone', reason: `Vùng ${up ? 'hỗ trợ' : 'kháng cự'} mới có 1 ${up ? 'đáy' : 'đỉnh'} xác nhận; bằng chứng còn yếu, chưa tính vùng vào và cắt lỗ.` };
     const volatility = atr(historical[zone.timeframe]);
     if (!validPrice(volatility)) return { ...result, reason: 'Chưa đủ ATR hợp lệ để tính đệm vào lệnh và cắt lỗ.' };
     result.zone = zone; result.atr = volatility;

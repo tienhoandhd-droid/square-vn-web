@@ -42,17 +42,29 @@ function metricRow(metric) {
   return `<article class="metric ${metric?.status === 'missing' ? 'is-missing' : ''}"><div><h4>${text(metric?.label)}</h4><details><summary>Giải thích</summary><p>${text(metric?.explanation)}</p>${formula}</details></div><strong>${metricValue(metric)}</strong></article>`;
 }
 
+// Also protect readers whose browser still holds the older analysis module.
+function checkedEntryView(scenario) {
+  if (scenario?.status === 'weak_zone' || scenario?.type === 'trend' && finite(scenario.zone?.touches) && scenario.zone.touches < 2) {
+    return { ...scenario, status: 'weak_zone', entry: null, stop: null, target: null, rewardRisk: null, reason: 'Vùng mới có 1 đỉnh/đáy xác nhận; chưa đủ bằng chứng để tính điểm vào.' };
+  }
+  return scenario;
+}
+
 function renderTiming(timing) {
   if (!timing) return '';
-  const labels = { ready: 'Đủ điều kiện tham khảo', wait_trend: 'Chờ xu hướng đồng thuận', wait_confirmation: 'Chờ nến xác nhận', wait_retest: 'Chờ giá về vùng vào', wait_room: 'Chưa đủ lợi nhuận/rủi ro', invalidated: 'Kịch bản đã vô hiệu', missing: 'Chưa đủ dữ liệu' };
+  const scenarios = (timing.scenarios || []).map(checkedEntryView);
+  const guarded = scenarios.some(s => s.status === 'weak_zone');
+  const ready = scenarios.find(s => s.status === 'ready');
+  const summary = guarded ? (ready?.reason || (ready ? 'Có kịch bản đủ điều kiện tham khảo; xem bên dưới.' : 'Chưa có điểm vào được xác nhận; vùng 1 đỉnh/đáy còn yếu.')) : timing.summary;
+  const labels = { weak_zone: 'Vùng còn yếu', ready: 'Đủ điều kiện tham khảo', wait_trend: 'Chờ xu hướng đồng thuận', wait_confirmation: 'Chờ nến xác nhận', wait_retest: 'Chờ giá về vùng vào', wait_room: 'Chưa đủ lợi nhuận/rủi ro', invalidated: 'Kịch bản đã vô hiệu', missing: 'Chưa đủ dữ liệu' };
   const types = { trend: 'Thuận xu hướng', breakout: 'Phá vỡ', reversal: 'Đảo chiều' };
-  const cards = (timing.scenarios || []).map(s => {
+  const cards = scenarios.map(s => {
     const hasLevels = finite(s.entry?.low) && finite(s.entry?.high) && finite(s.stop);
     return `<article class="setup-card timing-card ${s.status === 'ready' ? 'timing-ready' : ''}"><h4>${text(types[s.type] || s.type)} · ${s.side === 'long' ? 'Long' : 'Short'}</h4><p class="setup-status">${text(labels[s.status] || labels.missing)}</p><p><b>Cấu trúc khớp:</b> ${s.entry ? text(s.pattern) : 'Chưa xác nhận cấu trúc; theo dõi điều kiện bên dưới.'}</p><p>${text(s.reason)}</p>
     ${hasLevels ? `<dl class="setup-levels"><div><dt>Vùng vào sau xác nhận</dt><dd>${number(s.entry.low)} – ${number(s.entry.high)} USDT</dd></div><div><dt>Cắt lỗ theo giá</dt><dd>${number(s.stop)} USDT</dd></div><div><dt>Mục tiêu / lợi nhuận:rủi ro</dt><dd>${finite(s.target?.price) ? `${number(s.target.price)} USDT` : MISSING} / ${finite(s.rewardRisk) ? `${number(s.rewardRisk, 2)} lần` : MISSING}</dd></div></dl>` : ''}
     <details><summary>Khi nào mới vào vùng lệnh?</summary><ol class="condition-flow">${(s.steps || []).map(step => `<li>${text(step)}</li>`).join('')}</ol>${s.breakTime ? `<p>Nến phá vùng 1 giờ đóng lúc ${time(s.breakTime)}. Vùng được xác nhận trước nến phá.</p>` : ''}${s.confirmation ? `<p>Nến xác nhận 1 giờ: ${s.confirmation.confirmed ? 'đã đóng và đạt điều kiện' : 'chưa đạt điều kiện'}, lúc ${time(s.confirmation.closeTime)}.</p>` : ''}<p>Chỉ chạm vùng chưa phải tín hiệu vào. Giá vượt cắt lỗ hoặc nến 1 giờ đóng xuyên vùng làm kịch bản vô hiệu; không chờ nến đóng nếu đã vượt cắt lỗ.</p></details></article>`;
   }).join('');
-  return `<section class="panel timing" aria-label="Thời điểm vào lệnh"><p class="eyebrow">Cấu trúc · Chỉ báo · Điều kiện</p><h3>Thời điểm vào lệnh</h3><p class="timing-summary">${text(timing.summary)}</p><p>${timing.preferredSide ? `Hướng ưu tiên: <b>${timing.preferredSide === 'long' ? 'Long — tăng' : 'Short — giảm'}</b>.` : 'Chưa có hướng ưu tiên.'} Đánh giá tại lần tra cứu; bấm Phân tích để làm mới.</p>
+  return `<section class="panel timing" aria-label="Thời điểm vào lệnh"><p class="eyebrow">Cấu trúc · Chỉ báo · Điều kiện</p><h3>Thời điểm vào lệnh</h3><p class="timing-summary">${text(summary)}</p><p>${timing.preferredSide ? `Hướng ưu tiên: <b>${timing.preferredSide === 'long' ? 'Long — tăng' : 'Short — giảm'}</b>.` : 'Chưa có hướng ưu tiên.'} Đánh giá tại lần tra cứu; bấm Phân tích để làm mới.</p>
     <details><summary>Chỉ báo nào đang hỗ trợ nhận định?</summary><ul class="notes">${(timing.evidence || []).map(e => `<li>${text(e)}</li>`).join('') || '<li>Chưa đủ chỉ báo hợp lệ.</li>'}</ul><p>Xu hướng tăng: giá đóng &gt; EMA20 &gt; EMA50; xu hướng giảm là thứ tự ngược lại. RSI và MACD bổ trợ đọc động lượng, không thay điều kiện cấu trúc và nến đóng.</p></details><div class="timing-grid">${cards}</div><p class="setup-basis">Vùng vào là khoảng giá chỉ cân nhắc <b>sau nến xác nhận đã đóng</b>, khi giá hiện tại vẫn trong khoảng đó; chưa xác nhận thì tiếp tục chờ.</p><details><summary>Giới hạn của nhận định</summary><ul class="notes">${(timing.notes || []).map(note => `<li>${text(note)}</li>`).join('')}</ul></details></section>`;
 }
 
@@ -90,8 +102,9 @@ export function createFuturesLookup({ input, suggestions, catalogStatus, loadCat
 }
 
 function renderSetupCard(scenario, side, assessment = []) {
+  scenario = checkedEntryView({ ...scenario, type: 'trend' });
   const up = side === 'long';
-  const labels = { ready: 'Đủ điều kiện tham khảo', wait_trend: 'Chờ xu hướng đồng thuận', wait_confirmation: 'Chờ nến xác nhận', wait_retest: 'Chờ giá về vùng vào', wait_room: 'Chưa đủ lợi nhuận/rủi ro', invalidated: 'Kịch bản đã vô hiệu', missing: 'Chưa đủ dữ liệu' };
+  const labels = { weak_zone: 'Vùng còn yếu', ready: 'Đủ điều kiện tham khảo', wait_trend: 'Chờ xu hướng đồng thuận', wait_confirmation: 'Chờ nến xác nhận', wait_retest: 'Chờ giá về vùng vào', wait_room: 'Chưa đủ lợi nhuận/rủi ro', invalidated: 'Kịch bản đã vô hiệu', missing: 'Chưa đủ dữ liệu' };
   const hasLevels = finite(scenario?.entry?.low) && finite(scenario?.entry?.high) && finite(scenario?.stop);
   const c = scenario?.confirmation;
   return `<article class="setup-card ${up ? 'support' : 'resistance'}"><h4>${up ? 'Long — Kỳ vọng tăng' : 'Short — Kỳ vọng giảm'}</h4>
@@ -211,13 +224,13 @@ function renderCompactEntry(report, side) {
   const up = side === 'long';
   const rank = { ready: 0, wait_retest: 1, wait_confirmation: 2, wait_room: 3 };
   const candidates = report?.timing?.scenarios || (report?.setups ? ['long','short'].map(s => ({ ...report.setups[s], side: s, type: 'trend' })) : []);
-  const sameSide = candidates.filter(s => s.side === side);
+  const sameSide = candidates.filter(s => s.side === side).map(checkedEntryView);
   const current = report?.price?.last;
   const candidate = finite(current) && current > 0 ? sameSide.filter(s => rank[s.status] !== undefined && finite(s.entry?.low) && finite(s.entry?.high) && finite(s.stop))
     .sort((a,b) => rank[a.status] - rank[b.status])[0] : null;
   const roomMissing = candidate && (!finite(candidate.target?.price) || (finite(candidate.rewardRisk) && candidate.rewardRisk < 1.5));
-  const status = roomMissing ? 'wait_room' : candidate?.status || (sameSide.some(s => s.status === 'invalidated') ? 'invalidated' : 'missing');
-  const labels = { ready: 'Đủ điều kiện', wait_retest: 'Chờ giá về vùng', wait_confirmation: 'Chờ xác nhận', wait_room: 'Mục tiêu chưa phù hợp', invalidated: 'Đã vô hiệu', missing: 'Chưa có điểm vào' };
+  const status = roomMissing ? 'wait_room' : candidate?.status || (sameSide.some(s => s.status === 'weak_zone') ? 'weak_zone' : sameSide.some(s => s.status === 'invalidated') ? 'invalidated' : 'missing');
+  const labels = { weak_zone: 'Vùng còn yếu', ready: 'Đủ điều kiện', wait_retest: 'Chờ giá về vùng', wait_confirmation: 'Chờ xác nhận', wait_room: 'Mục tiêu chưa phù hợp', invalidated: 'Đã vô hiệu', missing: 'Chưa có điểm vào' };
   const types = { trend: 'Thuận xu hướng', breakout: 'Phá vỡ', reversal: 'Đảo chiều' };
   const precision = levelPrecision([candidate?.entry?.low, candidate?.entry?.high, candidate?.stop, candidate?.target?.price]);
   const advice = status === 'ready' ? 'Nến 1 giờ đã xác nhận; chỉ cân nhắc khi giá còn trong vùng.'
@@ -225,6 +238,7 @@ function renderCompactEntry(report, side) {
     : status === 'wait_retest' ? 'Đã xác nhận; chờ giá về vùng, không đuổi giá.'
     : status === 'wait_room' ? 'Chưa đủ lợi nhuận/rủi ro; tiếp tục chờ.'
     : status === 'invalidated' ? 'Kịch bản đã vô hiệu; chờ vùng mới.'
+    : status === 'weak_zone' ? 'Mới có 1 đỉnh/đáy xác nhận; chưa có điểm vào.'
     : !finite(current) || current <= 0 ? 'Thiếu dữ liệu giá hiện tại.' : `Chờ cấu trúc ${up ? 'tăng' : 'giảm'} rõ hơn.`;
   return `<article class="entry-brief ${status === 'ready' ? 'entry-ready' : ''}" aria-label="Điểm vào ${up ? 'Long' : 'Short'}"><header><h3>${up ? 'Long' : 'Short'}${candidate ? `<small>${text(types[candidate.type] || 'Kịch bản')}</small>` : ''}</h3><span class="entry-state">${text(labels[status])}</span></header>
     ${candidate ? `<dl><div><dt>Vùng vào</dt><dd>${compactRange(candidate.entry, precision)}</dd></div><div><dt>Cắt lỗ</dt><dd>${compactPrice(candidate.stop, precision)} USDT</dd></div><div><dt>Mục tiêu</dt><dd>${finite(candidate.target?.price) ? `${compactPrice(candidate.target.price, precision)} USDT` : MISSING}</dd></div></dl>` : ''}<p>${text(advice)}</p></article>`;
