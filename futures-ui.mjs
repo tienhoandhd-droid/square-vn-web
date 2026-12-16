@@ -80,7 +80,7 @@ export function createFuturesLookup({ input, suggestions, catalogStatus, loadCat
   const ready = Promise.resolve().then(loadCatalog).then(entries => {
     catalog = entries;
     if (!catalog.length) throw new Error('Danh mục trống');
-    catalogStatus.textContent = `${catalog.length} hợp đồng đang giao dịch. Tìm theo mã hoặc tên rồi chọn gợi ý.`;
+    catalogStatus.textContent = `${catalog.length} mã đang giao dịch.`;
     catalogStatus.dataset.state = 'success'; update();
   }).catch(() => {
     catalogStatus.textContent = 'Chưa tải được danh mục. Bạn vẫn có thể nhập mã trực tiếp, ví dụ XAUUSDT, rồi bấm Phân tích.';
@@ -182,7 +182,65 @@ function renderChart(candles) {
   return `<section class="panel"><p class="eyebrow">${values.length} nến 4 giờ đã đóng</p><h3>Diễn biến giá đóng cửa</h3><div class="chart-scale"><span>${number(lo)} USDT</span><span>${number(hi)} USDT</span></div><svg class="price-line" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Đường giá đóng 4 giờ; thấp nhất ${number(lo)}, cao nhất ${number(hi)} USDT"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg></section>`;
 }
 
+function compactPrice(value, precision = null) {
+  if (!finite(value)) return MISSING;
+  return new Intl.NumberFormat('vi-VN', precision === null ? (Math.abs(value) >= 1 ? { maximumFractionDigits: 8 } : { maximumSignificantDigits: 8 }) : { maximumFractionDigits: precision }).format(value);
+}
+
+function levelPrecision(values) {
+  const ordered = [...new Set(values.filter(v => finite(v) && v > 0))].sort((a,b) => a-b);
+  const gap = ordered.length > 1 ? Math.min(...ordered.slice(1).map((v,i) => v-ordered[i])) : null;
+  const base = Math.max(2, ...ordered.map(v => v >= 100 ? 2 : v >= 1 ? 4 : 5-Math.floor(Math.log10(v))));
+  return Math.min(20, Math.max(base, gap > 0 ? Math.ceil(-Math.log10(gap))+1 : 0));
+}
+
+function compactRange(zone, precision = null) {
+  const digits = precision ?? levelPrecision([zone?.low, zone?.high]);
+  return zone ? `${compactPrice(zone.low, digits)}${zone.low === zone.high ? '' : ` – ${compactPrice(zone.high, digits)}`} USDT` : MISSING;
+}
+
+function nearestZone(zones, current, support) {
+  if (!finite(current) || current <= 0) return null;
+  return (zones || []).filter(z => finite(z.low) && finite(z.high) && z.low > 0 && z.low <= z.high && (support ? z.high <= current : z.low >= current))
+    .sort((a,b) => support ? b.high - a.high : a.low - b.low)[0] || null;
+}
+
+function renderCompactEntry(report, side) {
+  const up = side === 'long';
+  const rank = { ready: 0, wait_retest: 1, wait_confirmation: 2, wait_room: 3 };
+  const candidates = report?.timing?.scenarios || (report?.setups ? ['long','short'].map(s => ({ ...report.setups[s], side: s, type: 'trend' })) : []);
+  const sameSide = candidates.filter(s => s.side === side);
+  const current = report?.price?.last;
+  const candidate = finite(current) && current > 0 ? sameSide.filter(s => rank[s.status] !== undefined && finite(s.entry?.low) && finite(s.entry?.high) && finite(s.stop))
+    .sort((a,b) => rank[a.status] - rank[b.status])[0] : null;
+  const roomMissing = candidate && (!finite(candidate.target?.price) || (finite(candidate.rewardRisk) && candidate.rewardRisk < 1.5));
+  const status = roomMissing ? 'wait_room' : candidate?.status || (sameSide.some(s => s.status === 'invalidated') ? 'invalidated' : 'missing');
+  const labels = { ready: 'Đủ điều kiện', wait_retest: 'Chờ giá về vùng', wait_confirmation: 'Chờ xác nhận', wait_room: 'Mục tiêu chưa phù hợp', invalidated: 'Đã vô hiệu', missing: 'Chưa có điểm vào' };
+  const types = { trend: 'Thuận xu hướng', breakout: 'Phá vỡ', reversal: 'Đảo chiều' };
+  const precision = levelPrecision([candidate?.entry?.low, candidate?.entry?.high, candidate?.stop, candidate?.target?.price]);
+  const advice = status === 'ready' ? 'Nến 1 giờ đã xác nhận; chỉ cân nhắc khi giá còn trong vùng.'
+    : status === 'wait_confirmation' ? `Chờ nến 1 giờ ${candidate.type === 'trend' ? `chạm ${up ? 'hỗ trợ' : 'kháng cự'}` : 'kiểm tra lại vùng'} rồi đóng ${up ? 'tăng' : 'giảm'}.`
+    : status === 'wait_retest' ? 'Đã xác nhận; chờ giá về vùng, không đuổi giá.'
+    : status === 'wait_room' ? 'Chưa đủ lợi nhuận/rủi ro; tiếp tục chờ.'
+    : status === 'invalidated' ? 'Kịch bản đã vô hiệu; chờ vùng mới.'
+    : !finite(current) || current <= 0 ? 'Thiếu dữ liệu giá hiện tại.' : `Chờ cấu trúc ${up ? 'tăng' : 'giảm'} rõ hơn.`;
+  return `<article class="entry-brief ${status === 'ready' ? 'entry-ready' : ''}" aria-label="Điểm vào ${up ? 'Long' : 'Short'}"><header><h3>${up ? 'Long' : 'Short'}${candidate ? `<small>${text(types[candidate.type] || 'Kịch bản')}</small>` : ''}</h3><span class="entry-state">${text(labels[status])}</span></header>
+    ${candidate ? `<dl><div><dt>Vùng vào</dt><dd>${compactRange(candidate.entry, precision)}</dd></div><div><dt>Cắt lỗ</dt><dd>${compactPrice(candidate.stop, precision)} USDT</dd></div><div><dt>Mục tiêu</dt><dd>${finite(candidate.target?.price) ? `${compactPrice(candidate.target.price, precision)} USDT` : MISSING}</dd></div></dl>` : ''}<p>${text(advice)}</p></article>`;
+}
+
 export function renderFuturesReport(report) {
+  const price = report?.price || {};
+  const support = nearestZone(report?.levels?.supports, price.last, true);
+  const resistance = nearestZone(report?.levels?.resistances, price.last, false);
+  const daily = report?.timeframes?.['1d']?.trend, four = report?.timeframes?.['4h']?.trend;
+  const trend = daily && four && daily !== four ? 'Chưa đồng thuận' : daily || four || report?.summary?.trend || 'Chưa rõ';
+  return `<section class="report compact-report" aria-label="Tra cứu ${text(report?.symbol)}"><header class="compact-head"><div><h2>${text(report?.symbol)}</h2>${report?.asset?.name ? `<span>${text(report.asset.name)}</span>` : ''}</div><p>Cập nhật ${time(report?.asOf)}</p></header>
+    <section class="overview-grid" aria-label="Giá và vùng giá"><article><h3>Giá hiện tại</h3><strong>${finite(price.last) && price.last > 0 ? `${compactPrice(price.last)} USDT` : MISSING}</strong>${finite(price.change24hPct) ? `<small>24 giờ: ${percent(price.change24hPct)}</small>` : ''}</article><article><h3>Xu hướng</h3><strong>${text(trend)}</strong><small>Ngày: ${text(daily, 'Chưa rõ')} · 4 giờ: ${text(four, 'Chưa rõ')}</small></article><article><h3>Hỗ trợ</h3><strong>${compactRange(support)}</strong>${support ? `<small>${frameLabel(support.timeframe)}</small>` : ''}</article><article><h3>Kháng cự</h3><strong>${compactRange(resistance)}</strong>${resistance ? `<small>${frameLabel(resistance.timeframe)}</small>` : ''}</article></section>
+    <section class="entry-section" aria-label="Điểm vào lệnh"><h2>Điểm vào lệnh</h2><div class="entry-grid">${renderCompactEntry(report, 'long')}${renderCompactEntry(report, 'short')}</div></section>
+    <details class="analysis-details"><summary>Xem chi tiết phân tích</summary>${renderDetailedFuturesReport(report)}</details></section>`;
+}
+
+function renderDetailedFuturesReport(report) {
   const price = report?.price || {};
   const frames = ['15m', '1h', '4h', '1d'];
   const missingLabel = key => {
@@ -224,7 +282,7 @@ export function createFuturesController({ form, input, output, status, submit, l
     current?.abort();
     const controller = new AbortController(); current = controller;
     const mine = ++requestId;
-    output.innerHTML = '<section class="panel pending"><h2>Đang kiểm tra hợp đồng Futures…</h2><p>Đang lấy dữ liệu giá, kiểm tra nến đã đóng và tính các chỉ báo.</p></section>';
+    output.innerHTML = '<section class="panel pending"><h2>Đang tải dữ liệu…</h2></section>';
     output.setAttribute('aria-busy', 'true'); submit.disabled = true; setStatus('Đang chuẩn bị báo cáo phân tích.', 'pending');
     try {
       const report = await loadAnalysis(coin, { signal: controller.signal, onProgress: (message) => { if (mine === requestId) setStatus(String(message), 'pending'); } });
